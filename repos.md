@@ -4,6 +4,7 @@ thomasleplus/actions-dashboard
 thomasleplus/asn1dump
 thomasleplus/bazaar
 thomasleplus/Bjorn
+thomasleplus/blackhat-eu-2026
 thomasleplus/bookmarklets
 thomasleplus/CafeBab
 thomasleplus/calendars
