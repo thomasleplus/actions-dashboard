@@ -41,9 +41,11 @@ parse_repo() {
 	while read -r name; do
 		encoded_name="$(urlencode "${name}")"
 		writeout " ["
-		writeout "![${name}](${repo}/workflows/${encoded_name}/badge.svg)"
+		# Filter on the main branch so that runs on other branches (e.g.
+		# dependabot PRs) don't affect the badge status.
+		writeout "![${name}](${repo}/workflows/${encoded_name}/badge.svg?branch=main)"
 		writeout "]"
-		writeout "(${repo}/actions?query=workflow:\"${encoded_name}\")"
+		writeout "(${repo}/actions?query=workflow:\"${encoded_name}\"+branch:main)"
 	done < <(curl -fsSL "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[].name')
 
 	writeout " [![GitHub PR](https://img.shields.io/github/issues/${1}.svg)](https://gitHub.com/${1}/issues)"
