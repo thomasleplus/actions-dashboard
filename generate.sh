@@ -35,10 +35,19 @@ parse_repo() {
 	repo="https://github.com/${project}"
 	writeout "| [${project}]($repo) |"
 
-	# Read the loop with < <(command) so writeout updates "output" in this
-	# shell; piping into "while" would run the loop in a subshell and lose the
-	# badges.
+	# Fetch the workflows in a plain assignment so that "set -e" aborts the
+	# script if the API call fails (e.g. rate limiting): a failure inside
+	# < <(command) would go unnoticed and silently drop the badges.
+	auth=()
+	if [ -n "${GITHUB_TOKEN:-}" ]; then
+		auth=(--header "authorization: Bearer ${GITHUB_TOKEN}")
+	fi
+	workflows="$(curl -fsSL "${auth[@]+"${auth[@]}"}" "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[] | [.name, .path] | @tsv')"
+
+	# Read the loop with <<< so writeout updates "output" in this shell; piping
+	# into "while" would run the loop in a subshell and lose the badges.
 	while IFS=$'\t' read -r name path; do
+		[ -z "$name" ] && continue
 		encoded_name="$(urlencode "${name}")"
 		# Badges must be addressed by workflow file rather than by name: the
 		# legacy name-based badge URL reports "no status" when filtered on a
@@ -51,7 +60,7 @@ parse_repo() {
 		writeout "![${name}](${repo}/actions/workflows/${workflow}/badge.svg?branch=main)"
 		writeout "]"
 		writeout "(${repo}/actions?query=workflow:\"${encoded_name}\"+branch:main)"
-	done < <(curl -fsSL "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[] | [.name, .path] | @tsv')
+	done <<<"$workflows"
 
 	writeout " [![GitHub PR](https://img.shields.io/github/issues/${1}.svg)](https://gitHub.com/${1}/issues)"
 	writeout " [![GitHub PR](https://img.shields.io/github/issues-pr/${1}.svg)](https://gitHub.com/${1}/pulls)"
