@@ -4,6 +4,8 @@ set -euo pipefail
 inputs=()
 output=
 output_file=out.md
+# Flag active workflows whose last run on main is older than this.
+stale_days=35
 
 usage() {
 	cat <<EOF
@@ -42,12 +44,16 @@ parse_repo() {
 	if [ -n "${GITHUB_TOKEN:-}" ]; then
 		auth=(--header "authorization: Bearer ${GITHUB_TOKEN}")
 	fi
-	workflows="$(curl -fsSL "${auth[@]+"${auth[@]}"}" "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[] | [.name, .path] | @tsv')"
+	workflows="$(curl -fsSL "${auth[@]+"${auth[@]}"}" "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[] | [.id, .name, .path, .state] | @tsv')"
 
 	# Read the loop with <<< so writeout updates "output" in this shell; piping
 	# into "while" would run the loop in a subshell and lose the badges.
-	while IFS=$'\t' read -r name path; do
+	while IFS=$'\t' read -r id name path state; do
 		[ -z "$name" ] && continue
+		# Skip workflows that never ran on main (e.g. PR-only or release
+		# workflows): their badge would always say "no status".
+		last_run_days="$(curl -fsSL "${auth[@]+"${auth[@]}"}" "https://api.github.com/repos/${1}/actions/workflows/${id}/runs?branch=main&per_page=1" | jq -r '.workflow_runs[0].created_at // empty | (now - fromdateiso8601) / 86400 | floor')"
+		[ -z "$last_run_days" ] && continue
 		encoded_name="$(urlencode "${name}")"
 		# Badges must be addressed by workflow file rather than by name: the
 		# legacy name-based badge URL reports "no status" when filtered on a
@@ -60,6 +66,14 @@ parse_repo() {
 		writeout "![${name}](${repo}/actions/workflows/${workflow}/badge.svg?branch=main)"
 		writeout "]"
 		writeout "(${repo}/actions?query=workflow:\"${encoded_name}\"+branch:main)"
+		# Flag results that may be outdated: disabled workflows (e.g. scheduled
+		# workflows that GitHub disables after 60 days of repository inactivity)
+		# and active workflows that haven't run on main recently.
+		if [ "$state" != "active" ]; then
+			writeout " ⚠️"
+		elif [ "$last_run_days" -gt "$stale_days" ]; then
+			writeout " 💤"
+		fi
 	done <<<"$workflows"
 
 	writeout " [![GitHub PR](https://img.shields.io/github/issues/${1}.svg)](https://gitHub.com/${1}/issues)"
@@ -93,6 +107,7 @@ done
 
 [[ "$output_file" != *.md ]] && output_file="$output_file".md
 
+writeout "⚠️ workflow disabled · 💤 no run on main in over ${stale_days} days\n\n"
 writeout "| Repo | Actions |\n"
 writeout "| --- | --- |\n"
 for i in "${inputs[@]+"${inputs[@]}"}"; do
