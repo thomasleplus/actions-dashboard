@@ -46,6 +46,11 @@ parse_repo() {
 	fi
 	workflows="$(curl -fsSL "${auth[@]+"${auth[@]}"}" "https://api.github.com/repos/${1}/actions/workflows" | jq -r '.workflows[] | [.id, .name, .path, .state] | @tsv')"
 
+	# Badges of workflows whose results may be outdated go in their own
+	# columns instead of the Actions column.
+	stale=
+	disabled=
+
 	# Read the loop with <<< so writeout updates "output" in this shell; piping
 	# into "while" would run the loop in a subshell and lose the badges.
 	while IFS=$'\t' read -r id name path state; do
@@ -60,27 +65,34 @@ parse_repo() {
 		# branch. Dynamic workflows (e.g. Dependabot Updates) keep their full
 		# "dynamic/..." path.
 		workflow="${path#.github/workflows/}"
-		writeout " ["
-		# Filter on the main branch so that runs on other branches (e.g.
-		# dependabot PRs) don't affect the badge status.
-		writeout "![${name}](${repo}/actions/workflows/${workflow}/badge.svg?branch=main)"
-		writeout "]"
-		writeout "(${repo}/actions?query=workflow:\"${encoded_name}\"+branch:main)"
 		# Flag results that may be outdated: disabled workflows (e.g. scheduled
 		# workflows that GitHub disables after 60 days of repository inactivity)
-		# and active workflows that haven't run on main recently.
+		# and active workflows that haven't run on main recently. The badge
+		# gets a tooltip with the reason.
+		column=actions
+		title=
 		if [ "$state" != "active" ]; then
-			writeout " ⚠️"
+			column=disabled
+			title=" \"Workflow disabled (${state})\""
 		elif [ "$last_run_days" -gt "$stale_days" ]; then
-			writeout " 💤"
+			column=stale
+			title=" \"Last run on main ${last_run_days} days ago\""
 		fi
+		# Filter on the main branch so that runs on other branches (e.g.
+		# dependabot PRs) don't affect the badge status.
+		badge=" [![${name}](${repo}/actions/workflows/${workflow}/badge.svg?branch=main${title})](${repo}/actions?query=workflow:\"${encoded_name}\"+branch:main)"
+		case $column in
+		stale) stale="${stale}${badge}" ;;
+		disabled) disabled="${disabled}${badge}" ;;
+		*) writeout "$badge" ;;
+		esac
 	done <<<"$workflows"
 
 	writeout " [![GitHub PR](https://img.shields.io/github/issues/${1}.svg)](https://gitHub.com/${1}/issues)"
 	writeout " [![GitHub PR](https://img.shields.io/github/issues-pr/${1}.svg)](https://gitHub.com/${1}/pulls)"
 	writeout " [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/${1}/badge)](https://securityscorecards.dev/viewer/?uri=github.com/${1})"
 
-	writeout " |\n"
+	writeout " |${stale} |${disabled} |\n"
 	echo " Generated markdown for $1"
 }
 
@@ -107,9 +119,8 @@ done
 
 [[ "$output_file" != *.md ]] && output_file="$output_file".md
 
-writeout "⚠️ workflow disabled · 💤 no run on main in over ${stale_days} days\n\n"
-writeout "| Repo | Actions |\n"
-writeout "| --- | --- |\n"
+writeout "| Repo | Actions | 💤 No run on main in over ${stale_days} days | ⚠️ Disabled |\n"
+writeout "| --- | --- | --- | --- |\n"
 for i in "${inputs[@]+"${inputs[@]}"}"; do
 	echo Generating markdown for "${i##*/}"...
 	count=0
