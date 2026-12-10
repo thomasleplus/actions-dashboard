@@ -122,8 +122,11 @@ done
 # GitHub shrinks the badges in a table to fit narrow screens, down to the width
 # of the longest word in their column's header. Make the headers non-breaking
 # so that the badge columns stay about as wide as a badge and the table scrolls
-# sideways instead.
-nowrap() { printf '%s' "${1// /&nbsp;}"; }
+# sideways instead. Use sed rather than ${1// /&nbsp;}: bash 5.2 replaces the
+# "&" with the matched space (patsub_replacement), and quoting it doesn't work
+# in bash 3.2 (macOS).
+# shellcheck disable=SC2001
+nowrap() { sed 's/ /\&nbsp;/g' <<<"$1"; }
 
 writeout "| Repo | $(nowrap "Actions run on main in the last ${stale_days} days") | $(nowrap "💤 Workflows over ${stale_days} days") | $(nowrap "⚠️ Disabled workflows") |\n"
 writeout "| --- | --- | --- | --- |\n"
