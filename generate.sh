@@ -128,7 +128,7 @@ done
 # shellcheck disable=SC2001
 nowrap() { sed 's/ /\&nbsp;/g' <<<"$1"; }
 
-writeout "| Repo | $(nowrap "Actions run on main in the last ${stale_days} days") | $(nowrap "💤 Workflows over ${stale_days} days") | $(nowrap "⚠️ Disabled workflows") |\n"
+writeout "| Repo | $(nowrap "Active workflows") | $(nowrap "💤 Workflows over ${stale_days} days") | $(nowrap "🚫 Disabled workflows") |\n"
 writeout "| --- | --- | --- | --- |\n"
 for i in "${inputs[@]+"${inputs[@]}"}"; do
 	echo Generating markdown for "${i##*/}"...
