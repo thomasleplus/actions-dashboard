@@ -119,7 +119,13 @@ done
 
 [[ "$output_file" != *.md ]] && output_file="$output_file".md
 
-writeout "| Repo | Actions | 💤 No run on main in over ${stale_days} days | ⚠️ Disabled |\n"
+# GitHub shrinks the badges in a table to fit narrow screens, down to the width
+# of the longest word in their column's header. Make the headers non-breaking
+# so that the badge columns stay about as wide as a badge and the table scrolls
+# sideways instead.
+nowrap() { printf '%s' "${1// /&nbsp;}"; }
+
+writeout "| Repo | $(nowrap "Actions run on main in the last ${stale_days} days") | $(nowrap "💤 Workflows over ${stale_days} days") | $(nowrap "⚠️ Disabled workflows") |\n"
 writeout "| --- | --- | --- | --- |\n"
 for i in "${inputs[@]+"${inputs[@]}"}"; do
 	echo Generating markdown for "${i##*/}"...
