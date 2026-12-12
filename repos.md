@@ -6,8 +6,10 @@ thomasleplus/bazaar
 thomasleplus/Bjorn
 thomasleplus/blackhat-eu-2026
 thomasleplus/bookmarklets
+thomasleplus/bsides-london-2026
 thomasleplus/CafeBab
 thomasleplus/calendars
+thomasleplus/ccc-2026
 thomasleplus/code-quantum
 thomasleplus/crazy-santa
 thomasleplus/cyberchef-recipes
